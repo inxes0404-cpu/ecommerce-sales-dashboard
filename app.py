@@ -1,66 +1,98 @@
 from pathlib import Path
+import base64
+import gzip
+import io
 import pandas as pd
-import streamlit as st
 import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
 
-st.set_page_config(page_title='E-Commerce Sales Analytics', page_icon='🛒', layout='wide')
-
+st.set_page_config(page_title='Student Alcohol Consumption and Academic Performance', page_icon='📊', layout='wide', initial_sidebar_state='expanded')
+BASE=Path(__file__).resolve().parent
+LEVELS=['Very low','Low','Medium','High','Very high']
+COLORS=['#3478b8','#d07a36']
+RAW_CSV = gzip.decompress(base64.b64decode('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'))
 @st.cache_data
-def load_data():
-    raw = pd.read_csv(Path(__file__).parent / 'data.csv.gz', dtype={'InvoiceNo': str, 'StockCode': str})
-    df = raw.drop_duplicates().copy()
-    df['InvoiceDate'] = pd.to_datetime(df['InvoiceDate'], format='%m/%d/%Y %H:%M', errors='coerce')
-    df = df.loc[df.InvoiceDate.notna() & (df.Quantity > 0) & (df.UnitPrice > 0)].copy()
-    df['Description'] = df['Description'].fillna('Unknown product')
-    df['Revenue'] = df.Quantity * df.UnitPrice
-    return df, len(raw), int(raw.duplicated().sum())
+def load():
+    return pd.read_csv(BASE/'student_cleaned_readable.csv'),pd.read_csv(io.BytesIO(RAW_CSV))
+df,raw=load()
+st.markdown('''<style>.stApp{background:#f3f6fa;color:#173451}[data-testid="stSidebar"]{background:#e6edf5;color:#173451}[data-testid="stMetricValue"],[data-testid="stMetricLabel"]{color:#173451}.block-container{max-width:1450px;padding-top:2rem}.hero{background:#173451;color:white;padding:28px;border-radius:16px;margin-bottom:20px}.hero h1{color:white;font-size:32px;margin:8px 0}.hero p{color:#dceaf5;margin:0}.hero small{letter-spacing:2px;color:#a7cbe6}[data-testid="stMetric"]{background:#fff;border:1px solid #dce5ed;border-top:4px solid #3478b8;border-radius:12px;padding:16px}</style>''',unsafe_allow_html=True)
+st.markdown('<div class="hero"><small>STUDENT LIFESTYLE / ACADEMIC ANALYTICS</small><h1>Student Alcohol Consumption and Academic Performance</h1><p>Portuguese language course · Two secondary schools in Portugal · Grades on a 0–20 scale</p></div>',unsafe_allow_html=True)
+st.sidebar.header('Explore student groups')
+keys=['school','sex','weekend_alcohol','weekday_alcohol','weekly_study_time']
+if st.sidebar.button('Reset all filters'):
+    for k in keys: st.session_state.pop('filter_'+k,None)
+    st.rerun()
+d=df.copy()
+for k,label in zip(keys,['School','Gender','Weekend alcohol level','Weekday alcohol level','Weekly study time']):
+    opts=LEVELS if 'alcohol' in k else sorted(df[k].unique())
+    selected=st.sidebar.multiselect(label,opts,default=opts,key='filter_'+k)
+    d=d[d[k].isin(selected)]
+st.sidebar.caption(f'{len(d)} of {len(df)} records selected')
+if d.empty:
+    st.warning('No students match these filters. Reset filters or select more options.'); st.stop()
+for c,(label,val) in zip(st.columns(4),[('Student records',len(d)),('Average final grade',f'{d.final_grade.mean():.2f} / 20'),('Pass rate',f'{d.final_grade.ge(10).mean():.1%}'),('High / very high weekend use',f'{d.weekend_alcohol.isin(LEVELS[-2:]).mean():.1%}')]): c.metric(label,val)
+st.caption('Pass threshold: 10/20. Alcohol levels are self-reported ordinal categories, not measured drinks. All charts and KPIs use selected records.')
+def style(f):
+    f.update_layout(template='plotly_white',height=360,margin=dict(l=20,r=20,t=22,b=35),font=dict(color='#173451'),legend=dict(orientation='h',y=-.22),paper_bgcolor='white',plot_bgcolor='white')
+    return f
 
-df, original, duplicates = load_data()
-st.title('🛒 E-Commerce Sales Analytics Dashboard')
-st.caption('UK-based online retailer | December 2010–December 2011 | Currency: GBP (£)')
-st.sidebar.header('Filter transactions')
-countries = st.sidebar.multiselect('Country (empty = all)', sorted(df.Country.unique()))
-dates = st.sidebar.date_input('Invoice date range', value=(df.InvoiceDate.min().date(), df.InvoiceDate.max().date()), min_value=df.InvoiceDate.min().date(), max_value=df.InvoiceDate.max().date())
-products = st.sidebar.multiselect('Product (empty = all)', sorted(df.Description.unique()))
-f = df
-if countries: f = f[f.Country.isin(countries)]
-if products: f = f[f.Description.isin(products)]
-if isinstance(dates, (tuple,list)) and len(dates)==2:
-    f = f[(f.InvoiceDate >= pd.Timestamp(dates[0])) & (f.InvoiceDate < pd.Timestamp(dates[1])+pd.Timedelta(days=1))]
+def charts(d):
+    counts=pd.DataFrame({'Level':LEVELS,'Weekday':d.weekday_alcohol.value_counts().reindex(LEVELS,fill_value=0).values,'Weekend':d.weekend_alcohol.value_counts().reindex(LEVELS,fill_value=0).values})
+    f1=px.bar(counts,x='Level',y=['Weekday','Weekend'],barmode='group',color_discrete_sequence=COLORS,labels={'value':'Students','variable':'Period','Level':'Reported alcohol level'})
+    a=pd.concat([d.groupby(k).final_grade.agg(['mean','size']).reindex(LEVELS).assign(Period=p) for k,p in [('weekday_alcohol','Weekday'),('weekend_alcohol','Weekend')]]).reset_index(names='Level').dropna(subset=['mean'])
+    f2=px.bar(a,x='Level',y='mean',color='Period',barmode='group',category_orders={'Level':LEVELS},hover_data={'size':True,'mean':':.2f'},color_discrete_sequence=COLORS,labels={'mean':'Average final grade / 20','size':'Students','Level':'Reported alcohol level'}); f2.update_yaxes(range=[0,20])
+    f3=px.box(d,x='weekend_alcohol',y='final_grade',category_orders={'weekend_alcohol':LEVELS},points=False,color_discrete_sequence=[COLORS[0]],labels={'weekend_alcohol':'Weekend alcohol level','final_grade':'Final grade / 20'}); f3.update_yaxes(range=[0,20])
+    f4=px.scatter(d,x='absences',y='final_grade',color='weekend_alcohol',category_orders={'weekend_alcohol':LEVELS},color_discrete_sequence=['#88a9c7','#417eb5','#267d80','#d68d48','#aa493c'],opacity=.65,labels={'absences':'School absences','final_grade':'Final grade / 20','weekend_alcohol':'Weekend alcohol'}); f4.update_yaxes(range=[0,20])
+    num=d[['age','past_failures','absences','first_period_grade','second_period_grade','final_grade']].rename(columns={'age':'Age','past_failures':'Past failures','absences':'Absences','first_period_grade':'Grade 1','second_period_grade':'Grade 2','final_grade':'Final grade'})
+    corr=num.corr(); f5=go.Figure(go.Heatmap(z=corr.values,x=corr.columns,y=corr.index,zmin=-1,zmax=1,zmid=0,colorscale='RdBu_r',text=[[f'{v:.2f}' if pd.notna(v) else 'N/A' for v in row] for row in corr.values],texttemplate='%{text}',hoverongaps=False,colorbar=dict(title='Pearson r'))); f5.update_yaxes(autorange='reversed')
+    figs=[style(f) for f in [f1,f2,f3,f4,f5]]
+    for f in figs[:4]: f.update_layout(margin=dict(l=20,r=20,t=22,b=90))
+    figs[-1].update_layout(height=480)
+    return figs
+st.subheader('Alcohol consumption and academic outcomes')
+figs=charts(d)
+titles=['01 · Weekday vs. weekend alcohol levels','02 · Average grades by alcohol level','03 · Grade distribution by weekend alcohol level','04 · Absences and academic performance','05 · Numerical correlation heatmap']
+notes=['Grouped bars compare student counts across ordered alcohol categories.','Mean final grades for each level; hover to see group size. Differences are associations, not causal effects.','Box plots show medians and grade spread within each weekend alcohol group.','Each dot is a student; overlapping dots may hide some observations.','Pearson correlations use six numerical measurements. Alcohol categories are kept ordinal and compared in the other charts. N/A means correlation is undefined.']
+axes = [('Alcohol consumption level (very low to very high)', 'Number of students in each level'), ('Alcohol consumption level (very low to very high)', 'Average final grade, out of 20'), ('Weekend alcohol consumption level', 'Individual final grades, out of 20'), ('Number of school absences', 'Final grade, out of 20'), ('Numerical variables being compared (columns)', 'The same numerical variables (rows)')]
+axis_help = ['Compare the weekday and weekend bars at each level.', 'Compare average grades for weekday and weekend groups.', 'The line inside each box is the middle grade (median); the box contains the middle half of grades.', 'Each dot represents one student; dots can overlap. Colors indicate weekend alcohol level.', 'Each square compares the row variable with the column variable. Values near +1 or -1 show stronger linear relationships; values near 0 show weaker ones. N/A means the correlation cannot be calculated. Alcohol levels are not included in this numerical heatmap.']
+def explain_axes(i):
+    st.markdown(f"**X-axis (horizontal):** {axes[i][0]}  \n**Y-axis (vertical):** {axes[i][1]}")
+    st.caption(axis_help[i])
+for i in (0,2):
+    for col,j in zip(st.columns(2),(i,i+1)):
+        with col:
+            with st.container(border=True):
+                st.markdown('**'+titles[j]+'**'); st.plotly_chart(figs[j],use_container_width=True,key=f'chart{j}'); st.caption(notes[j]); explain_axes(j)
+with st.container(border=True):
+    st.markdown('**'+titles[4]+'**'); st.plotly_chart(figs[4],use_container_width=True); st.caption(notes[4]); explain_axes(4)
+st.subheader('Key insights')
+st.caption('These findings update automatically with your sidebar filters.')
+weekday_high = d.weekday_alcohol.isin(LEVELS[-2:]).sum()
+weekend_high = d.weekend_alcohol.isin(LEVELS[-2:]).sum()
+st.markdown(f'**1. Drinking patterns:** {weekday_high} of {len(d)} students ({weekday_high/len(d):.1%}) reported high or very high weekday alcohol use, compared with {weekend_high} ({weekend_high/len(d):.1%}) on weekends.')
+means = d.groupby('weekend_alcohol').final_grade.agg(['mean','size'])
+if len(means) >= 2:
+    low, high = [x for x in LEVELS if x in means.index][::len(means)-1]
+    st.markdown(f"**2. Alcohol and grades:** The {low.lower()} weekend alcohol group averaged {means.loc[low,'mean']:.2f}/20 (n={means.loc[low,'size']:.0f}), compared with {means.loc[high,'mean']:.2f}/20 (n={means.loc[high,'size']:.0f}) in the {high.lower()} group.")
 else:
-    st.info('Select both start and end dates to apply the date filter.')
-if f.empty:
-    st.warning('No transactions match the filters. Choose another range or clear a filter.')
-    st.stop()
-cols = st.columns(4)
-for c,(label,value) in zip(cols,[('Sales revenue',f"£{f.Revenue.sum():,.2f}"),('Orders',f'{f.InvoiceNo.nunique():,}'),('Items sold',f'{f.Quantity.sum():,}'),('Identified customers',f'{f.CustomerID.nunique():,}')]):
-    c.metric(label,value)
-st.caption(f'{len(f):,} transaction lines match the current filters. Revenue excludes returns and zero-price transactions; it is not net revenue or profit.')
-st.subheader('Guiding questions')
-st.markdown('1. Which countries generate the most sales revenue?\n2. How does revenue change across months?\n3. How are sales distributed between countries?\n4. How are quantity, unit price and revenue related?')
-country = f.groupby('Country',as_index=False).Revenue.sum().sort_values('Revenue',ascending=False)
-monthly = f.groupby(f.InvoiceDate.dt.to_period('M').dt.to_timestamp()).Revenue.sum().reset_index()
-a,b=st.columns(2)
-with a:
-    st.plotly_chart(px.bar(country.head(10),x='Country',y='Revenue',title='Top 10 countries by revenue',labels={'Revenue':'Sales revenue (£)'}),use_container_width=True)
-with b:
-    st.plotly_chart(px.line(monthly,x='InvoiceDate',y='Revenue',markers=True,title='Monthly sales revenue',labels={'InvoiceDate':'Month','Revenue':'Sales revenue (£)'}),use_container_width=True)
-a,b=st.columns(2)
-with a:
-    shares=country.copy(); shares.loc[~shares.index.isin(country.head(5).index),'Country']='Other countries'; shares=shares.groupby('Country',as_index=False).Revenue.sum()
-    st.plotly_chart(px.pie(shares,names='Country',values='Revenue',hole=.45,title='Revenue share: top 5 countries and others'),use_container_width=True)
-with b:
-    sample=f.sample(n=min(10000,len(f)),random_state=42)
-    st.plotly_chart(px.scatter(sample,x='Quantity',y='UnitPrice',hover_data=['Country','Revenue'],opacity=.45,render_mode='webgl',title='Quantity versus unit price',labels={'UnitPrice':'Unit price (£)','Quantity':'Items per transaction line'}),use_container_width=True)
-    st.caption(f'Scatter plot displays a reproducible sample of {len(sample):,} filtered records for performance.')
-st.subheader('Correlation heatmap')
-corr=f[['Quantity','UnitPrice','Revenue']].corr()
-st.plotly_chart(px.imshow(corr,text_auto='.2f',zmin=-1,zmax=1,color_continuous_scale='RdBu_r',aspect='auto',title='Pearson correlation of numerical variables'),use_container_width=True)
-st.caption('Revenue = Quantity × UnitPrice. Correlations involving revenue partly reflect this mathematical relationship. Undefined correlations may appear blank when a variable has no variation.')
+    st.markdown('**2. Alcohol and grades:** Select more weekend alcohol levels to compare group averages.')
+def relationship(a,b):
+    r=d[a].corr(d[b]) if len(d)>1 and d[a].nunique()>1 and d[b].nunique()>1 else float('nan')
+    if pd.isna(r): return 'Not enough variation to calculate a correlation.'
+    strength='very weak' if abs(r)<.2 else 'weak' if abs(r)<.4 else 'moderate' if abs(r)<.6 else 'strong' if abs(r)<.8 else 'very strong'
+    direction='positive' if r>0 else 'negative' if r<0 else 'zero'
+    return f'A {strength} {direction} linear relationship (r = {r:.2f}).'
+st.markdown('**3. Absences and grades:** '+relationship('absences','final_grade'))
+st.markdown('**4. Second-period and final grades:** '+relationship('second_period_grade','final_grade'))
+st.caption('These are descriptive findings for the selected students, not proof of cause and effect. Final grades are for the Portuguese language course.')
 with st.expander('Data preparation and source'):
-    st.write(f'Original rows: {original:,}; exact duplicates removed: {duplicates:,}; invalid dates or nonpositive quantity/price excluded after deduplication: {original-duplicates-len(df):,}; retained rows: {len(df):,}.')
-    st.write('Dates converted to datetime; missing descriptions labeled Unknown product; missing customer IDs retained for revenue but excluded from unique customer counts. Invoice and customer identifiers are not used as numerical measurements.')
-    st.markdown('Source: [Kaggle E-Commerce Data](https://www.kaggle.com/datasets/carrie1/ecommerce-data) | [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online+retail)')
-st.subheader('Transaction preview')
-st.dataframe(f.head(1000),use_container_width=True,hide_index=True)
-st.caption('Showing up to 1,000 filtered records.')
+    st.markdown('[Original Kaggle dataset](https://www.kaggle.com/datasets/uciml/student-alcohol-consumption) · Portuguese course only')
+    st.dataframe(pd.DataFrame({'Check':['Records','Columns','Missing cells','Duplicate rows'],'Original':[len(raw),len(raw.columns),int(raw.isna().sum().sum()),int(raw.duplicated().sum())],'Cleaned':[len(df),len(df.columns),int(df.isna().sum().sum()),int(df.duplicated().sum())]}),hide_index=True,use_container_width=True)
+    st.write('Column headers and categorical codes were standardized. All original records were retained. Grades, age, absences and past failures remain numerical. Alcohol labels represent ordered categories.')
+    st.download_button('Download original CSV',RAW_CSV,'student-por.csv','text/csv')
+    st.download_button('Download cleaned CSV',(BASE/'student_cleaned_readable.csv').read_bytes(),'student_cleaned_readable.csv','text/csv')
+with st.expander('Filtered student records'):
+    st.dataframe(d,hide_index=True,use_container_width=True)
+    st.download_button('Download filtered CSV',d.to_csv(index=False).encode(),'filtered_students.csv','text/csv')
+st.caption('Observational data: associations do not establish causation. Results describe the sampled students, not all students.')
